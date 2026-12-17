@@ -41,7 +41,7 @@
     </main>
 
     <footer class="home-foot">
-      <p class="muted small">Files stay on this device. Nothing is uploaded.</p>
+      <p class="muted small">Files stay on this device. Nothing is uploaded. <a href="../">All readers</a></p>
     </footer>
   </section>
 
@@ -126,6 +126,21 @@
           <button id="fontDownBtn" class="btn tool size-btn" type="button" aria-label="Decrease text size">A−</button>
           <span id="fontValue" class="font-value">100%</span>
           <button id="fontUpBtn" class="btn tool size-btn" type="button" aria-label="Increase text size">A+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Line spacing</span>
+        <div class="segmented" role="group" aria-label="Line spacing">
+          <button class="seg-btn" type="button" data-spacing-choice="normal" aria-pressed="false">Normal</button>
+          <button class="seg-btn" type="button" data-spacing-choice="relaxed" aria-pressed="false">Relaxed</button>
+          <button class="seg-btn" type="button" data-spacing-choice="wide" aria-pressed="false">Wide</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Layout</span>
+        <div class="segmented" role="group" aria-label="Reading layout">
+          <button class="seg-btn" type="button" data-flow-choice="paged" aria-pressed="false">Pages</button>
+          <button class="seg-btn" type="button" data-flow-choice="scrolled" aria-pressed="false">Scroll</button>
         </div>
       </div>
       <div class="setting-row">

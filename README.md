@@ -3,7 +3,7 @@
 Two small, installable web apps that run entirely in the browser. No backend, no accounts, no analytics, no tracking. Files are opened locally from the device and never uploaded.
 
 - **PDF Reader** (`pdf-reader/`) — reads PDF files with PDF.js. Remembers the last page per file.
-- **Ebook Reader** (`ebook-reader/`) — reads EPUB, MOBI, and AZW3 (KF8) files with foliate-js. Remembers the last reading position per file.
+- **Ebook Reader** (`ebook-reader/`) — reads EPUB, MOBI, and AZW3 (KF8) files with foliate-js. Remembers the last reading position per file. Reading settings include theme, text size, line spacing, and a paged or vertical-scroll layout.
 
 ## How it works
 
@@ -11,6 +11,8 @@ Two small, installable web apps that run entirely in the browser. No backend, no
 2. Tap **Open PDF** or **Open ebook** and choose a file from the device.
 3. Read. The reading position is saved automatically, keyed by a fingerprint of the file's contents (size plus first and last 256 KB, SHA-256).
 4. Open the same file again and the app asks **Continue where you left off?** — choose **Continue** or **Start over**.
+
+In the ebook app, the **Aa** button opens reading settings: light, sepia, or dark theme; text size; line spacing (normal, relaxed, or wide); and layout (pages or vertical scroll). These apply to every book opened on the device.
 
 Reading positions and settings are stored in the browser's `localStorage` on that device only. For the PDF app, a few optional PDF.js helper files (CMaps, standard fonts, WASM decoders, ICC profiles) are fetched from jsDelivr on first use and then cached by the service worker; the app shell and the ebook app work offline after the first load. Clearing site data in the browser erases saved positions.
 

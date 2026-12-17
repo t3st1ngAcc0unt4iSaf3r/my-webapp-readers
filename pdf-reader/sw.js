@@ -1,4 +1,4 @@
-const VERSION = 'pdf-reader-v1';
+const VERSION = 'pdf-reader-v2';
 const BASE = new URL('./', self.location.href).href;
 const INDEX = new URL('./index.html', BASE).href;
 const SHELL = [

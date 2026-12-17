@@ -14,6 +14,13 @@ const FONT_MAX = 180;
 const FONT_STEP = 10;
 const FONT_DEFAULT = 100;
 
+const LINE_SPACING = {
+  normal: 0,
+  relaxed: 1.5,
+  wide: 1.8,
+};
+const FLOWS = ['paged', 'scrolled'];
+
 const $ = (id) => document.getElementById(id);
 
 const els = {
@@ -50,6 +57,8 @@ const els = {
   fontResetBtn: $('fontResetBtn'),
   fontValue: $('fontValue'),
   themeButtons: Array.from(document.querySelectorAll('[data-theme-choice]')),
+  spacingButtons: Array.from(document.querySelectorAll('[data-spacing-choice]')),
+  flowButtons: Array.from(document.querySelectorAll('[data-flow-choice]')),
   resumeDialog: $('resumeDialog'),
   resumeText: $('resumeText'),
   resumeBook: $('resumeBook'),
@@ -110,6 +119,8 @@ function loadSettings() {
   const fallback = {
     theme: window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
     fontSize: FONT_DEFAULT,
+    lineSpacing: 'normal',
+    flow: 'paged',
   };
   try {
     const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -117,7 +128,9 @@ function loadSettings() {
     const theme = Object.hasOwn(THEMES, parsed.theme) ? parsed.theme : fallback.theme;
     const size = Number(parsed.fontSize);
     const fontSize = Number.isFinite(size) ? clamp(Math.round(size / 5) * 5, FONT_MIN, FONT_MAX) : FONT_DEFAULT;
-    return { theme, fontSize };
+    const lineSpacing = Object.hasOwn(LINE_SPACING, parsed.lineSpacing) ? parsed.lineSpacing : fallback.lineSpacing;
+    const flow = FLOWS.includes(parsed.flow) ? parsed.flow : fallback.flow;
+    return { theme, fontSize, lineSpacing, flow };
   } catch {
     return fallback;
   }
@@ -133,11 +146,18 @@ function persistSettings() {
 
 function bookCss() {
   const theme = THEMES[settings.theme] || THEMES.light;
-  return [
+  const lineHeight = LINE_SPACING[settings.lineSpacing] || 0;
+  const rules = [
     `html { font-size: ${settings.fontSize}% !important; }`,
     `body { background: ${theme.bg} !important; color: ${theme.fg} !important; }`,
     `a, a:visited { color: ${theme.link} !important; background: transparent !important; }`,
-  ].join('\n');
+  ];
+  if (lineHeight) {
+    rules.push(
+      `body, body div, body p, body li, body dd, body dt, body blockquote, body td, body th { line-height: ${lineHeight} !important; }`
+    );
+  }
+  return rules.join('\n');
 }
 
 function applyReaderStyles() {
@@ -150,6 +170,14 @@ function applyReaderStyles() {
   }
 }
 
+function updateNavLabels() {
+  const scrolled = settings.flow === 'scrolled' && !state.isFixed;
+  els.prevBtn.setAttribute('aria-label', scrolled ? 'Scroll up' : 'Previous page');
+  els.prevBtn.title = scrolled ? 'Scroll up' : 'Previous page';
+  els.nextBtn.setAttribute('aria-label', scrolled ? 'Scroll down' : 'Next page');
+  els.nextBtn.title = scrolled ? 'Scroll down' : 'Next page';
+}
+
 function applySettingsToDom() {
   const theme = THEMES[settings.theme] ? settings.theme : 'light';
   document.documentElement.dataset.theme = theme;
@@ -158,10 +186,17 @@ function applySettingsToDom() {
   for (const button of els.themeButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
   }
+  for (const button of els.spacingButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.spacingChoice === settings.lineSpacing));
+  }
+  for (const button of els.flowButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.flowChoice === settings.flow));
+  }
   els.fontValue.textContent = `${settings.fontSize}%`;
   els.fontDownBtn.disabled = settings.fontSize <= FONT_MIN;
   els.fontUpBtn.disabled = settings.fontSize >= FONT_MAX;
   els.fontResetBtn.disabled = settings.fontSize === FONT_DEFAULT;
+  updateNavLabels();
 }
 
 function setTheme(theme) {
@@ -179,6 +214,28 @@ function changeFontSize(delta) {
   persistSettings();
   applySettingsToDom();
   applyReaderStyles();
+}
+
+function setLineSpacing(value) {
+  if (!Object.hasOwn(LINE_SPACING, value) || settings.lineSpacing === value) return;
+  settings = { ...settings, lineSpacing: value };
+  persistSettings();
+  applySettingsToDom();
+  applyReaderStyles();
+}
+
+function applyFlow() {
+  const renderer = state.view?.renderer;
+  if (!renderer || state.isFixed) return;
+  renderer.setAttribute('flow', settings.flow === 'scrolled' ? 'scrolled' : 'paginated');
+}
+
+function setFlow(value) {
+  if (!FLOWS.includes(value) || settings.flow === value) return;
+  settings = { ...settings, flow: value };
+  persistSettings();
+  applySettingsToDom();
+  applyFlow();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -381,6 +438,7 @@ function configureRenderer(view) {
   renderer.setAttribute('gap', '5%');
   renderer.setAttribute('margin', '20px');
   renderer.setAttribute('max-inline-size', '720px');
+  renderer.setAttribute('flow', settings.flow === 'scrolled' ? 'scrolled' : 'paginated');
   try {
     renderer.setStyles(bookCss());
   } catch (error) {
@@ -388,21 +446,28 @@ function configureRenderer(view) {
   }
 }
 
-function onFrameKeydown(event) {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (document.querySelector('dialog[open]')) return;
+function navigationForKey(event) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return 0;
+  if (document.querySelector('dialog[open]')) return 0;
   const key = event.key;
+  const scrolled = settings.flow === 'scrolled';
   if (key === ' ' || key === 'Spacebar') {
-    const selection = event.view?.getSelection?.();
-    if (selection && !selection.isCollapsed && String(selection).trim()) return;
+    const selection = event.view?.getSelection?.() ?? document.getSelection?.();
+    if (selection && !selection.isCollapsed && String(selection).trim()) return 0;
+    return 1;
   }
-  if (key === 'ArrowLeft' || key === 'PageUp') {
-    event.preventDefault();
-    navigate(-1);
-  } else if (key === 'ArrowRight' || key === 'PageDown' || key === ' ' || key === 'Spacebar') {
-    event.preventDefault();
-    navigate(1);
-  }
+  if (key === 'ArrowLeft' || key === 'PageUp' || (scrolled && key === 'ArrowUp')) return -1;
+  if (key === 'ArrowRight' || key === 'PageDown' || (scrolled && key === 'ArrowDown')) return 1;
+  return 0;
+}
+
+function onFrameKeydown(event) {
+  const tag = event.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+  const direction = navigationForKey(event);
+  if (!direction) return;
+  event.preventDefault();
+  navigate(direction);
 }
 
 function attachViewListeners(view) {
@@ -498,6 +563,7 @@ async function openBook(file) {
 
     state.book = view.book;
     state.isFixed = Boolean(view.isFixedLayout);
+    updateNavLabels();
 
     const meta = readMetadata(view.book);
     state.title = meta.title || titleFromFilename(file.name);
@@ -698,6 +764,12 @@ els.settingsCloseBtn.addEventListener('click', () => els.settingsDialog.close())
 for (const button of els.themeButtons) {
   button.addEventListener('click', () => setTheme(button.dataset.themeChoice));
 }
+for (const button of els.spacingButtons) {
+  button.addEventListener('click', () => setLineSpacing(button.dataset.spacingChoice));
+}
+for (const button of els.flowButtons) {
+  button.addEventListener('click', () => setFlow(button.dataset.flowChoice));
+}
 els.fontDownBtn.addEventListener('click', () => changeFontSize(-FONT_STEP));
 els.fontUpBtn.addEventListener('click', () => changeFontSize(FONT_STEP));
 els.fontResetBtn.addEventListener('click', () => changeFontSize(FONT_DEFAULT - settings.fontSize));
@@ -711,22 +783,14 @@ els.resumeDialog.addEventListener('cancel', (event) => {
 
 window.addEventListener('keydown', (event) => {
   if (els.readerView.hidden) return;
-  if (document.querySelector('dialog[open]')) return;
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
   const tag = event.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (!state.view || !state.ready) return;
-
-  if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-    event.preventDefault();
-    navigate(-1);
-  } else if (event.key === 'ArrowRight' || event.key === 'PageDown') {
-    event.preventDefault();
-    navigate(1);
-  } else if (event.key === ' ' && tag !== 'BUTTON') {
-    event.preventDefault();
-    navigate(1);
-  }
+  const direction = navigationForKey(event);
+  if (!direction) return;
+  if (event.key === ' ' && tag === 'BUTTON') return;
+  event.preventDefault();
+  navigate(direction);
 });
 
 document.addEventListener('visibilitychange', () => {

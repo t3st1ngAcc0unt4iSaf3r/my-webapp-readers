@@ -210,6 +210,14 @@ input:focus-visible {
   margin: 0 auto;
 }
 
+.home-foot a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.home-foot a:hover { color: var(--text); }
+
 /* Reader */
 .reader {
   position: fixed;
@@ -379,6 +387,9 @@ foliate-view {
 .dialog {
   width: min(420px, calc(100vw - 32px));
   max-width: none;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
   margin: auto;
   padding: 0;
   border: 0;
@@ -479,7 +490,13 @@ foliate-view {
   line-height: 1.5;
 }
 
-.settings-body { padding: 8px 10px 16px; }
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px 16px;
+  overscroll-behavior: contain;
+}
 
 .setting-row {
   display: flex;
