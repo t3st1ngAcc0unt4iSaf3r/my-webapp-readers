@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="A plain PDF reader that remembers your page.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PDF Reader">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data: https://cdn.jsdelivr.net; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+  <title>PDF Reader</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <input id="fileInput" class="sr-only" type="file" accept=".pdf,application/pdf" tabindex="-1" aria-hidden="true">
+
+  <!-- Home -->
+  <section id="homeView" class="view home">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <h1 class="app-name">PDF Reader</h1>
+        <div class="topbar-actions">
+          <button id="installBtn" class="btn ghost" type="button" hidden>Install</button>
+          <button id="openBtn" class="btn primary" type="button">Open PDF</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="home-main">
+      <div class="empty">
+        <p class="empty-title">Open a PDF</p>
+        <p class="muted">Pick a PDF from this device. The page is remembered for each file, so opening the same PDF again offers to continue where you left off.</p>
+        <button id="openBtnBig" class="btn primary" type="button">Open PDF</button>
+      </div>
+    </main>
+
+    <footer class="home-foot">
+      <p class="muted small">Files stay on this device. Nothing is uploaded.</p>
+    </footer>
+  </section>
+
+  <!-- Reader -->
+  <section id="readerView" class="view reader" aria-label="PDF reader" hidden>
+    <header class="topbar reader-bar">
+      <div class="topbar-inner">
+        <button id="backBtn" class="btn ghost back-btn" type="button" aria-label="Close PDF"><span aria-hidden="true">←</span> Back</button>
+        <div class="doc-title">
+          <strong id="docTitle">Opening…</strong>
+          <span id="docMeta" class="muted small"></span>
+        </div>
+        <button id="readerOpenBtn" class="btn ghost" type="button">Open</button>
+      </div>
+    </header>
+
+    <main id="stage" class="stage">
+      <div id="scroller" class="scroller" tabindex="0" aria-label="Document page">
+        <div id="pageWrap" class="page-wrap"></div>
+      </div>
+
+      <div id="status" class="status" role="status" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="statusText">Opening…</span>
+      </div>
+
+      <div id="errorPanel" class="error-panel" role="alert" hidden>
+        <p class="empty-title">Could not open that PDF</p>
+        <p id="errorText" class="muted">It may be damaged, password-protected, or not a PDF.</p>
+        <div class="error-actions">
+          <button id="errorHomeBtn" class="btn ghost" type="button">Back</button>
+          <button id="errorOpenBtn" class="btn primary" type="button">Open another PDF</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="toolbar" aria-label="Page controls">
+      <button id="prevBtn" class="btn tool" type="button" aria-label="Previous page" title="Previous page" disabled>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <label class="page-jump">
+        <span class="sr-only">Page number</span>
+        <input id="pageInput" type="number" min="1" step="1" inputmode="numeric" value="1" autocomplete="off" disabled>
+        <span class="page-total">/ <span id="pageTotal">–</span></span>
+      </label>
+      <button id="nextBtn" class="btn tool" type="button" aria-label="Next page" title="Next page" disabled>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <span class="spacer"></span>
+
+      <div class="zoom-group" role="group" aria-label="Zoom">
+        <button id="zoomOutBtn" class="btn tool" type="button" aria-label="Zoom out" title="Zoom out" disabled>−</button>
+        <button id="fitBtn" class="btn ghost fit-btn" type="button" title="Fit page to width" disabled>Fit</button>
+        <button id="zoomInBtn" class="btn tool" type="button" aria-label="Zoom in" title="Zoom in" disabled>+</button>
+      </div>
+    </footer>
+  </section>
+
+  <dialog id="resumeDialog" class="dialog" aria-labelledby="resumeTitle" aria-describedby="resumeText">
+    <div class="dialog-body">
+      <h2 id="resumeTitle">Continue where you left off?</h2>
+      <p id="resumeText">You stopped on page 1.</p>
+      <p id="resumeBook" class="muted small"></p>
+      <div class="dialog-actions">
+        <button id="startOverBtn" class="btn ghost" type="button">Start over</button>
+        <button id="resumeBtn" class="btn primary" type="button" autofocus>Continue</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
